@@ -1,0 +1,963 @@
+{
+  "name": "Bank Reconciliation N8N",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const all = $input.all().map(i => i.json);\n\nconst bank = all.filter(i => i.id.startsWith('BANK_'));\nconst tally = all.filter(i => i.id.startsWith('TALLY_'));\n\n// ---------- Build Hash Map (O(n)) ----------\nconst tallyMap = new Map();\ntally.forEach((t, i) => {\n  const key = `${t.date}_${t.type}_${Math.abs(t.amount)}`;\n  tallyMap.set(key, { ...t, _index: i });\n});\n\nconst usedTally = new Set();\nconst output = [];\n\nlet matchedCount = 0;\nlet toPostCount = 0;\nlet exceptionCount = 0;\n\n// ---------- Matching Engine ----------\nfor (let b of bank) {\n  const key = `${b.date}_${b.type}_${Math.abs(b.amount)}`;\n  const t = tallyMap.get(key);\n\n  if (t && !usedTally.has(t._index)) {\n    // Confidence Score\n    let confidence = 0;\n    if (b.date === t.date) confidence += 0.4;\n    if (b.type === t.type) confidence += 0.3;\n    if (Math.abs(b.amount - t.amount) <= 5) confidence += 0.3;\n\n    matchedCount++;\n    usedTally.add(t._index);\n\n    output.push({\n      json: {\n        type: 'matched',\n        confidence: +(confidence * 100).toFixed(2) + '%',\n        bank: b,\n        tally: t\n      }\n    });\n  } else {\n    toPostCount++;\n    output.push({\n      json: {\n        type: 'toPost',\n        bank: b\n      }\n    });\n  }\n}\n\n// ---------- Exceptions ----------\ntally.forEach((t, i) => {\n  if (!usedTally.has(i)) {\n    exceptionCount++;\n    output.push({\n      json: {\n        type: 'exception',\n        tally: t\n      }\n    });\n  }\n});\n\n// ---------- Summary ----------\nconst accuracy = ((matchedCount / bank.length) * 100).toFixed(2);\n\noutput.push({\n  json: {\n    type: 'summary',\n    matched: matchedCount,\n    toPost: toPostCount,\n    exception: exceptionCount,\n    totalBank: bank.length,\n    totalTally: tally.length,\n    accuracy: accuracy + '%',\n    reconciliationStatus:\n      accuracy > 95 ? 'EXCELLENT' :\n      accuracy > 85 ? 'GOOD' :\n      'NEEDS REVIEW'\n  }\n});\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        -48
+      ],
+      "id": "8d72c52d-df25-47c9-adcf-e924efb2a13f",
+      "name": "Code in JavaScript2",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        608,
+        -48
+      ],
+      "id": "cc5a4240-4daf-408d-b9d7-c57efa9c4c7c",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "function toDDMMYYYY(input) {\n  if (!input) return null;\n  const d = new Date(input);\n  if (isNaN(d)) return null;\n\n  const dd = String(d.getDate()).padStart(2,'0');\n  const mm = String(d.getMonth()+1).padStart(2,'0');\n  const yyyy = d.getFullYear();\n\n  return `${dd}/${mm}/${yyyy}`;\n}\n\nfunction parseNumeric(val) {\n  if (val === undefined || val === null || val === '') return 0;\n  const cleaned = val.toString().replace(/[^-0-9.]/g, '');\n  const num = parseFloat(cleaned);\n  return isNaN(num) ? 0 : num;\n}\n\nreturn items.map((item, i) => {\n  const row = item.json;\n\n  const date = toDDMMYYYY(row.Date);\n  const debit = parseNumeric(row.Debit);\n  const credit = parseNumeric(row.Credit);\n\n  let amount = 0;\n  let type = null;\n\n  if (debit !== 0) {\n    amount = Math.abs(debit);\n    type = 'debit';\n  } else if (credit !== 0) {\n    amount = Math.abs(credit);\n    type = 'credit';\n  }\n\n  return {\n    json: {\n      id: `TALLY_${i}`,\n      date,     // DD/MM/YYYY\n      amount,\n      type\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        48
+      ],
+      "id": "df940f65-5104-4cbc-bb00-c4d9048bf79e",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "jsCode": "function toDDMMYYYY(input) {\n  if (!input) return null;\n\n  // Expect DD/MM/YYYY\n  const [dd, mm, yyyy] = input.split('/').map(Number);\n  if (!dd || !mm || !yyyy) return null;\n\n  return `${String(dd).padStart(2,'0')}/${String(mm).padStart(2,'0')}/${yyyy}`;\n}\n\nconst bankData = $input.all();\n\nreturn bankData.map((item, i) => {\n  const rawDate = item.json.Date;\n  const rawAmount = item.json.Amount;\n\n  const date = toDDMMYYYY(rawDate);\n\n  let amount = 0;\n  let type = null;\n\n  if (rawAmount !== undefined && rawAmount !== null) {\n    const v = parseFloat(rawAmount.toString().replace(/[^0-9.-]/g,''));\n    if (!isNaN(v)) {\n      amount = Math.abs(v);\n      type = v < 0 ? 'debit' : 'credit';\n    }\n  }\n\n  return {\n    json: {\n      id: `BANK_${i}`,\n      date,      // CORRECT DD/MM/YYYY\n      amount,\n      type\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        -144
+      ],
+      "id": "3d23c95a-7a8b-4cbd-abe2-f347d97417d0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1sMQpPutsIb5Rv8uIBnmttbX7WptsDuRiG9qgYUADcK0/edit?gid=1139125318#gid=1139125318",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1139125318,
+          "mode": "list",
+          "cachedResultName": "Tally_Ledger_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sMQpPutsIb5Rv8uIBnmttbX7WptsDuRiG9qgYUADcK0/edit#gid=1139125318"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        160,
+        48
+      ],
+      "id": "7365a6cc-2971-4e94-817d-847b4532022e",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cXGjFiTX1lKBCLxh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1IEI_O3IWOXBgbt_Bgc_vPZLv83UrTLNtJOVXvAPmlzk/edit?gid=239740274#gid=239740274",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 239740274,
+          "mode": "list",
+          "cachedResultName": "Bank_Statement_Data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IEI_O3IWOXBgbt_Bgc_vPZLv83UrTLNtJOVXvAPmlzk/edit#gid=239740274"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        160,
+        -144
+      ],
+      "id": "e86e1b1a-8d21-4e41-b8bd-b6876428116a",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cXGjFiTX1lKBCLxh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "91229e16-901c-4f57-b0d6-38b956018cad",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json.type === 'toPost')\n  .map(i => {\n    const b = i.json.bank;\n\n    return {\n      json: {\n        Type: \"TO_POST\",\n\n        Bank_ID: b.id,\n        Bank_Date: b.date,\n        Bank_Amount: b.amount,\n        Bank_Type: b.type,\n\n        Tally_ID: \"\",\n        Tally_Date: \"\",\n        Tally_Amount: \"\",\n        Tally_Type: \"\"\n      }\n    };\n  });\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -48
+      ],
+      "id": "8881bd66-4ed0-4828-989e-ba56803ef3b0",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json.type === 'matched')\n  .map(i => {\n    const b = i.json.bank;\n    const t = i.json.tally;\n\n    return {\n      json: {\n        Type: i.json.type,\n        Confidence: i.json.confidence,\n\n        Bank_ID: b.id,\n        Bank_Date: b.date,\n        Bank_Amount: b.amount,\n        Bank_Type: b.type,\n\n        Tally_ID: t.id,\n        Tally_Date: t.date,\n        Tally_Amount: t.amount,\n        Tally_Type: t.type\n      }\n    };\n  });\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        -240
+      ],
+      "id": "f53f02a5-3a1e-4c17-bff9-1ba8f25aac72",
+      "name": "Code in JavaScript5"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items\n  .filter(i => i.json.type === 'exception')\n  .map(i => {\n    const t = i.json.tally;\n\n    return {\n      json: {\n        Type: \"EXCEPTION\",\n\n        Bank_ID: \"\",\n        Bank_Date: \"\",\n        Bank_Amount: \"\",\n        Bank_Type: \"\",\n\n        Tally_ID: t.id,\n        Tally_Date: t.date,\n        Tally_Amount: t.amount,\n        Tally_Type: t.type\n      }\n    };\n  });\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        144
+      ],
+      "id": "d6a42bea-8961-42f0-a407-fa2c239b4847",
+      "name": "Code in JavaScript6"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/157Wf8oQNmWUrV7lIUXK9fW4rjZaFEYX7rgjYmGrQmm4/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/157Wf8oQNmWUrV7lIUXK9fW4rjZaFEYX7rgjYmGrQmm4/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "bank"
+          ],
+          "schema": [
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Confidence",
+              "displayName": "Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_ID",
+              "displayName": "Bank_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Date",
+              "displayName": "Bank_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Amount",
+              "displayName": "Bank_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Type",
+              "displayName": "Bank_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_ID",
+              "displayName": "Tally_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Date",
+              "displayName": "Tally_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Amount",
+              "displayName": "Tally_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Type",
+              "displayName": "Tally_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1504,
+        -240
+      ],
+      "id": "3a13df8a-4600-434f-9fe3-94af36785f14",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cXGjFiTX1lKBCLxh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/157Wf8oQNmWUrV7lIUXK9fW4rjZaFEYX7rgjYmGrQmm4/edit?gid=325563125#gid=325563125",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 325563125,
+          "mode": "list",
+          "cachedResultName": "toPost",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/157Wf8oQNmWUrV7lIUXK9fW4rjZaFEYX7rgjYmGrQmm4/edit#gid=325563125"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Bank_Date"
+          ],
+          "schema": [
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_ID",
+              "displayName": "Bank_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Date",
+              "displayName": "Bank_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Amount",
+              "displayName": "Bank_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Type",
+              "displayName": "Bank_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_ID",
+              "displayName": "Tally_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Date",
+              "displayName": "Tally_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Amount",
+              "displayName": "Tally_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Type",
+              "displayName": "Tally_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1280,
+        -48
+      ],
+      "id": "8049bb82-b80b-4b72-abc1-b8592b0066c0",
+      "name": "Append or update row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cXGjFiTX1lKBCLxh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "157Wf8oQNmWUrV7lIUXK9fW4rjZaFEYX7rgjYmGrQmm4",
+          "mode": "list",
+          "cachedResultName": "data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/157Wf8oQNmWUrV7lIUXK9fW4rjZaFEYX7rgjYmGrQmm4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1444184943,
+          "mode": "list",
+          "cachedResultName": "exception",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/157Wf8oQNmWUrV7lIUXK9fW4rjZaFEYX7rgjYmGrQmm4/edit#gid=1444184943"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_ID",
+              "displayName": "Bank_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Date",
+              "displayName": "Bank_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Amount",
+              "displayName": "Bank_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Bank_Type",
+              "displayName": "Bank_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_ID",
+              "displayName": "Tally_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Date",
+              "displayName": "Tally_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Amount",
+              "displayName": "Tally_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tally_Type",
+              "displayName": "Tally_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1280,
+        144
+      ],
+      "id": "fff44b95-d441-4364-89de-0af3c0a5e9d8",
+      "name": "Append or update row in sheet2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cXGjFiTX1lKBCLxh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "486ameyapasare@gmail.com",
+        "subject": "Bank Reconciliation – Pending Items for Approval",
+        "message": "Hello,\n\nSome transactions could not be auto-matched during bank reconciliation.\n\nPlease review the attached ToPost and Exception sheets and confirm the validity of each item.\n\nFinal reconciliation summary will be generated after your approval.\n\nRegards,\nReconciliation System",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        -48
+      ],
+      "id": "4f92ac4b-8595-4f43-b155-59605fc28b8e",
+      "name": "Send message and wait for response",
+      "webhookId": "eef51030-1b90-4b3d-8acd-045439b06865",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "5tQXEISfKMevF1rY",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1728,
+        -64
+      ],
+      "id": "d3b1fc3a-0b72-4835-a9dd-f8a17ba60a1a",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e7b6a18b-afd0-46c1-98c8-47c982d55d95",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "={{ $json.data.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "479b8302-e477-43a2-bce1-9682d300d432",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1952,
+        -48
+      ],
+      "id": "128dc015-63a9-4e8a-b4c5-20be60819a6c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const approved = [];\nconst rejected = [];\n\nfor (const item of items) {\n  const r = item.json;\n\n  // 1. Auto-approve all matched\n  if (r.Type === 'matched') {\n    approved.push(r);\n    continue;\n  }\n\n  // 2. For others, check human approval\n  const isApproved = r.approved === true || r.data?.approved === true;\n\n  if (isApproved) {\n    approved.push(r);\n  } else {\n    rejected.push(r);\n  }\n}\n\n// ---------- Summary ----------\nconst summary = {\n  total: items.length,\n  approved: approved.length,\n  rejected: rejected.length,\n  approvalRate: ((approved.length / items.length) * 100).toFixed(2) + '%'\n};\n\n// ---------- Mail Body ----------\nlet mailBody = `\nFINAL RECONCILIATION SUMMARY\n\nTotal Records: ${summary.total}\nApproved: ${summary.approved}\nRejected: ${summary.rejected}\nApproval Rate: ${summary.approvalRate}\n\n====================\nAPPROVED (POSTED)\n====================\n`;\n\napproved.forEach((r, i) => {\n  mailBody += `${i + 1}. ${r.Bank_ID || 'N/A'} ↔ ${r.Tally_ID || 'N/A'} | ${r.Bank_Amount || 'N/A'}\\n`;\n});\n\nmailBody += `\n====================\nEXCEPTIONS\n====================\n`;\n\nrejected.forEach((r, i) => {\n  mailBody += `${i + 1}. ${r.Bank_ID || 'N/A'} ↔ ${r.Tally_ID || 'N/A'} | ${r.Bank_Amount || 'N/A'}\\n`;\n});\n\n// ---------- Final Output ----------\nreturn [\n  {\n    json: {\n      summary,\n      approved,\n      rejected,\n      mailBody\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        -48
+      ],
+      "id": "2ccc4947-3492-4cca-881c-82ffeb81d4b3",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "sendTo": "486ameyapasare@gmail.com",
+        "subject": "=Final Bank–Tally Reconciliation Summary Report\n",
+        "emailType": "text",
+        "message": "={{ $json.mailBody }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        -48
+      ],
+      "id": "df8a8fc8-fbe2-44f0-94d0-ba1778e6ccf9",
+      "name": "Send a message",
+      "webhookId": "f209931f-6e3b-4a8f-91da-961497845e96",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "5tQXEISfKMevF1rY",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "486ameyapasare@gmail.com",
+        "subject": "Bank Reconciliation – Pending Items for Approval",
+        "message": "Hello,\n\nSome transactions could not be auto-matched during bank reconciliation.\n\nPlease review the attached ToPost and Exception sheets and confirm the validity of each item.\n\nFinal reconciliation summary will be generated after your approval.\n\nRegards,\nReconciliation System",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        144
+      ],
+      "id": "02553619-267d-458d-9fee-e893420f5927",
+      "name": "Send message and wait for response1",
+      "webhookId": "107f8b75-10b0-4cd9-9d40-a28078319dc3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "5tQXEISfKMevF1rY",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript5",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript5": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript6": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet2": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response1": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "00ebcf86-27d2-4769-b7b1-d782888f9c0c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "91941a0d0e3d575d28862c5d20c377a789ab2908a492a873b3ff27efb7275820"
+  },
+  "id": "ZnTIK0hHxKUZAATR",
+  "tags": []
+}
