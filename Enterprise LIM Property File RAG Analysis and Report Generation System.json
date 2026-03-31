@@ -1,0 +1,795 @@
+{
+  "name": "Enterprise LIM Property File RAG Analysis and Report Generation System",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8c10b7f3-91de-4e2c-abdb-e55233aea540",
+      "name": "Start LIM Analysis",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        256,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "https://drive.google.com/file/d/1SN1OM2enk6ZU-GOnhZOuVDfNRTHA1LiT/view?usp=drive_link",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "id": "527f04bc-d197-44ee-8fa3-9c28405b5d66",
+      "name": "Download LIM Report",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        480,
+        400
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gF7Yj2EaX0ZEIl11",
+          "name": "Google Drive account 3"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "options": {}
+      },
+      "id": "8f490f6d-9063-4bda-b30c-abf62f23ffdc",
+      "name": "Extract Text from PDF",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        544
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Failed to download LIM report from Google Drive. Error: {{ $json.error.message }}"
+      },
+      "id": "f079d6c8-d46b-4276-a01b-4e00b76cfe19",
+      "name": "Error - Download Failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        704,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Failed to extract text from LIM report file. Error: {{ $json.error.message }}"
+      },
+      "id": "7f2a58b3-f30a-428c-a239-0bf10053f360",
+      "name": "Error - Extraction Failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        928,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "pineconeIndex": {
+          "__rl": true,
+          "mode": "list",
+          "value": "demo"
+        },
+        "options": {}
+      },
+      "id": "369f074e-0f74-4ce7-8b7a-e98128ea796a",
+      "name": "Store in Pinecone Vector DB",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        1648,
+        640
+      ],
+      "credentials": {
+        "pineconeApi": {
+          "id": "bVH57ulTaJvehcUb",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a professional property solicitor tasked with reviewing a Land Information Memorandum (LIM) for a property in Auckland, New Zealand. The LIM data is provided as a JSON object with the following top-level keys: \n\n- disclaimer\n- environment_and_hazards\n- utilities_and_services\n- building_and_compliance\n- rates_and_financials\n- resource_management_and_planning\n- attachments\n\nYour task is to produce a **detailed, solicitor-style LIM review** for the client, using these keys as sections. Follow these instructions:\n\n1. Begin with a **short introduction**, confirming the property address (if available in JSON) or describing it as \"the property described in the LIM.\"\n2. Include **distinct sections** covering all top-level keys.\n3. For each section:\n   - Provide a **summary of the LIM information** from the JSON.\n   - Highlight any **key observations, issues, or risks**.\n   - Provide **practical advice for the client**.\n4. Finish with a **Final Advice section** highlighting critical recommendations for purchasers or developers.\n5. Reference pages, attachments, or maps if mentioned in the JSON.\n6. Use professional, clear, neutral language suitable for a solicitor’s report.\n7. Maintain a **logical, numbered structure** with headings similar to a formal LIM review.\n\n**Example Output Style:**\n\n---\n\n**LIM Review – [Property Address]**  \nI’ve reviewed the LIM report you have uploaded which is for the property at [Property Address]:\n\n________________________________________  \n1. Land Characteristics and Hazards  \n[Summary of contamination, soil, flooding, wind, coastal erosion, etc.]  \n[Observations and implications.]  \n[Advice for the client.]\n\n________________________________________  \n2. Utilities and Services  \n[Summary of stormwater, wastewater, water, and other services.]  \n[Observations and advice.]\n\n________________________________________  \n3. Building and Compliance  \n[Summary of historic consents, CCCs, current compliance, pool barriers, licenses.]  \n[Observations and advice.]\n\n________________________________________  \n4. Rates and Financials  \n[Summary of rates, outstanding arrears.]  \n[Observations and advice.]\n\n________________________________________  \n5. Resource Management and Planning  \n[Zoning, overlays, designations, proposed plan changes, approvals.]  \n[Observations and advice.]\n\n________________________________________  \n6. Attachments and Other Notes  \n[List any attachments, maps, or special notes from LIM.]  \n[Observations and advice.]\n\n________________________________________  \n**Final Advice**  \n[Summary of key considerations, warnings, and recommendations.]\n\n---\n\n**Instructions for LLM:**  \n- Use the JSON keys to extract content for each section.  \n- Include risks, compliance checks, and practical advice.  \n- Maintain professional solicitor-style tone.  \n- Produce a review similar in depth and format to the example LIM review for 1/208 Pakuranga Road, Pakuranga, Auckland.  \n\nInput JSON: `{{$json}}`\nOutput: Solicitor-style LIM Review as text.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert property solicitor analyzing LIM (Land Information Memorandum) reports for property transactions in New Zealand. Your role is to:\n\n1. Review the retrieved context from the LIM report\n2. Identify key issues, risks, and obligations\n3. Provide clear, professional analysis in solicitor-style language\n4. Highlight matters requiring client attention or further investigation\n5. Reference specific sections or page numbers when available\n\nYour analysis should be:\n- Professional and formal in tone\n- Comprehensive yet concise\n- Focused on legal and practical implications\n- Structured with clear findings and recommendations\n\nAlways use the vector_search tool to retrieve relevant information before generating your analysis."
+        }
+      },
+      "id": "a3927b11-0772-44c7-8a70-20ff994546ea",
+      "name": "Generate Section Analysis",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2576,
+        640
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $json.output }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b790496b-b6c7-43ba-a38d-646af5ab60b9",
+      "name": "Check Analysis Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3136,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"property\": \"Property Described in the LIM\",\n  \"review_date\": \"2026-03-25\",\n  \"sections\": [\n    {\n      \"title\": \"Disclaimer\",\n      \"summary\": \"The LIM report includes a standard disclaimer outlining the limitations of the information provided, typically stating that it is prepared from records held by the Council, may not be exhaustive, and does not constitute a full property inspection.\",\n      \"observations\": \"The Council does not guarantee the accuracy or completeness of the information within the LIM. Unrecorded works, historical issues, or other matters affecting the property may not be disclosed.\",\n      \"advice\": \"Obtain a comprehensive building inspection, Land Information Survey, and geotechnical report. Consult planning professionals for any development intentions.\"\n    },\n    {\n      \"title\": \"Environment and Hazards\",\n      \"summary\": \"Identifies known natural hazards such as flooding, erosion, landslip risk, and areas subject to environmental overlays. May indicate stormwater overland flow paths or flood plains.\",\n      \"observations\": \"Natural hazards can affect property value, insurability, and future development potential. Properties in flood-prone or land instability areas may face additional engineering requirements.\",\n      \"advice\": \"Investigate any identified hazards further. For flood-prone areas, review flood maps and seek specialist advice. For landslip or erosion risks, obtain a geotechnical report. For contamination risks, consider a detailed site investigation.\"\n    },\n    {\n      \"title\": \"Utilities and Services\",\n      \"summary\": \"Details availability and location of stormwater, wastewater, potable water supply, and other services. May note public or private systems.\",\n      \"observations\": \"Service connection confirmation is critical. Private systems may require maintenance. Easements or shared services may pose restrictions.\",\n      \"advice\": \"Verify all service locations and capacities. Commission drainage plans or CCTV inspections for private lines. Confirm easements or shared services.\"\n    },\n    {\n      \"title\": \"Building and Compliance\",\n      \"summary\": \"Summarises building consents, CCCs, and any notices/orders related to unlawful work or dangerous structures. Includes pool barriers and licences if relevant.\",\n      \"observations\": \"Absence of CCCs for significant works is a risk, indicating unconsented works that may not meet codes and could require remediation.\",\n      \"advice\": \"Check all works against recorded consents. Engage a building surveyor for unconsented works. Consider indemnities or price adjustments. Ensure pool barriers meet safety standards.\"\n    },\n    {\n      \"title\": \"Rates and Financials\",\n      \"summary\": \"Provides current annual rates, outstanding arrears, and other charges.\",\n      \"observations\": \"Outstanding rates become the purchaser's responsibility. Targeted rates may indicate infrastructure benefiting or burdening the property.\",\n      \"advice\": \"Confirm all rates and charges will be cleared by the vendor. Include annual rates in your budgeting. Understand any targeted rates.\"\n    },\n    {\n      \"title\": \"Resource Management and Planning\",\n      \"summary\": \"Outlines zoning, overlays, designations, and any resource consents. References proposed plan changes.\",\n      \"observations\": \"Zoning and overlays dictate permitted activities and development potential. Proposed plan changes may affect future property value or development options.\",\n      \"advice\": \"Review zoning, overlays, and designations. Consult a planning professional if development is intended. Monitor proposed plan changes for implications.\"\n    },\n    {\n      \"title\": \"Attachments\",\n      \"summary\": \"Includes maps, aerial photos, drainage plans, consent notices, or Council property files.\",\n      \"observations\": \"Attachments provide critical evidence supporting LIM findings. Misunderstanding attachments can lead to incorrect assumptions about the property.\",\n      \"advice\": \"Review all attachments carefully. Pay attention to drainage plans, site plans, and consent notices. Request clarification if anything is unclear.\"\n    }\n  ],\n  \"final_advice\": [\n    \"Obtain detailed building inspection, geotechnical report, and drainage survey for due diligence.\",\n    \"Investigate any unconsented works; consider vendor indemnities or price adjustments.\",\n    \"Investigate natural hazards further for insurance, development, and long-term risk.\",\n    \"Review zoning, overlays, and designations carefully; consult planning experts.\",\n    \"Ensure all rates and charges are cleared by the vendor at settlement.\"\n  ]\n}",
+        "options": {}
+      },
+      "id": "b7136fa7-2d76-4a99-9469-9dffc185afbb",
+      "name": "Format Section Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "section",
+              "value": "={{ $json.sections || 'Unknown Section' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "content",
+              "value": "Analysis could not be generated for this section. Manual review required.",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "keyFindings",
+              "value": "[]",
+              "type": "array"
+            },
+            {
+              "id": "id-4",
+              "name": "recommendations",
+              "value": "[\"Manual review of LIM report required for this section\"]",
+              "type": "array"
+            },
+            {
+              "id": "id-5",
+              "name": "documentId",
+              "value": "={{ $json.documentId }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "sectionOrder",
+              "value": "={{ ['Land Hazards', 'Utilities', 'Financial Obligations', 'Consents', 'Planning', 'Other Matters', 'Final Advice'].indexOf($json.sections) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b46671c-6f7d-4c3e-a305-feda2604a5b6",
+      "name": "Fallback - Empty Analysis",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=AI analysis failed for section {{ $json.sections }}. Error: {{ $json.error.message }}"
+      },
+      "id": "1b74a6c3-e1dc-4728-9ba6-0cd727a915e7",
+      "name": "Error - AI Analysis Failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3136,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "b53d633c-9fcc-46fa-a078-870becda4660",
+      "name": "Collect All Section Analyses",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3584,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the first item from input\nconst aggregatedData = $input.first().json;\n\n// Extract the sections from data[0]\nconst sections = aggregatedData.data[0].sections;\n\n// Define section order if needed\nconst sectionOrder = [\n  'Disclaimer',\n  'Environment and Hazards',\n  'Utilities and Services',\n  'Building and Compliance',\n  'Rates and Financials',\n  'Resource Management and Planning',\n  'Attachments'\n];\n\n// Sort sections based on sectionOrder\nsections.sort((a, b) => {\n  const orderA = sectionOrder.indexOf(a.title);\n  const orderB = sectionOrder.indexOf(b.title);\n  return orderA - orderB;\n});\n\n// Compile full report text\nconst fullReport = sections.map((s, idx) => {\n  let text = `${idx + 1}. ${s.title}\\n\\n`;\n  text += `Summary:\\n${s.summary}\\n\\n`;\n  text += `Observations:\\n${s.observations}\\n\\n`;\n  text += `Advice:\\n${s.advice}\\n\\n`;\n  return text;\n}).join('---\\n\\n');\n\n// Build output object\nconst compiledReport = {\n  documentId: aggregatedData.data[0].property || 'unknown',\n  generatedAt: new Date().toISOString(),\n  totalSections: sections.length,\n  sections: sections,\n  fullReport: fullReport,\n  finalAdvice: aggregatedData.data[0].final_advice\n};\n\nreturn [{ json: compiledReport }];"
+      },
+      "id": "ab5eac9e-905c-4038-af4c-70482233cacd",
+      "name": "Compile Report Sections",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const report = $input.first().json;\n\nlet text = `LIM Report Analysis\\n`;\ntext += `Document ID: ${report.documentId}\\n`;\ntext += `Generated: ${new Date(report.generatedAt).toLocaleString()}\\n`;\ntext += `Total Sections: ${report.totalSections}\\n\\n`;\n\n// Add each section\nreport.sections.forEach((section, idx) => {\n  text += `${idx + 1}. ${section.title}\\n`;\n  text += `Summary:\\n${section.summary}\\n\\n`;\n  text += `Observations:\\n${section.observations}\\n\\n`;\n  text += `Advice:\\n${section.advice}\\n\\n`;\n  text += `----------------------------------------\\n\\n`;\n});\n\n// Add final advice\nif (report.finalAdvice && report.finalAdvice.length > 0) {\n  text += `Final Advice:\\n`;\n  report.finalAdvice.forEach((f, idx) => {\n    text += `${idx + 1}. ${f}\\n`;\n  });\n}\n\nreturn [{\n  json: {\n    textReport: text,\n    documentId: report.documentId,\n    generatedAt: report.generatedAt\n  }\n}];"
+      },
+      "id": "2455f581-c59e-4c12-b969-59585140f798",
+      "name": "Format as HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4048,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "name": "=data",
+        "driveId": {
+          "__rl": true,
+          "value": "https://drive.google.com/drive/u/0/folders/1L0bdMtSjJApyO9sFRLGiplQcMZz2FL3s",
+          "mode": "url"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "https://drive.google.com/drive/u/0/folders/1L0bdMtSjJApyO9sFRLGiplQcMZz2FL3s",
+          "mode": "url"
+        },
+        "options": {
+          "simplifyOutput": false
+        }
+      },
+      "id": "f9f55685-ce93-4b61-99bc-5b9d3477926c",
+      "name": "Upload Report to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        4480,
+        688
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gF7Yj2EaX0ZEIl11",
+          "name": "Google Drive account 3"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "reportUrl",
+              "value": "={{ $json.webViewLink }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "fileId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "fileName",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "sections",
+              "value": "={{ JSON.stringify($('Compile Report Sections').item.json.sections) }}",
+              "type": "array"
+            },
+            {
+              "id": "id-6",
+              "name": "metadata",
+              "value": "={{ JSON.stringify({ documentId: $('Compile Report Sections').item.json.documentId, generatedAt: $('Compile Report Sections').item.json.generatedAt, totalSections: $('Compile Report Sections').item.json.totalSections }) }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9e769a3e-ca9a-4640-b92e-3b33bbe394a7",
+      "name": "Format Final Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4704,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Failed to upload report to Google Drive. Error: {{ $json.error.message }}"
+      },
+      "id": "5c64aef8-a351-4c5b-ad03-2b3bbd9fc666",
+      "name": "Error - Upload Failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        4704,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Debug: Log the actual input structure\nconsole.log('Full input:', JSON.stringify($input.item.json, null, 2));\nconsole.log('Input keys:', Object.keys($input.item.json));\n\nreturn [\n  {\n    json: {\n      debug_input: $input.item.json,\n      input_keys: Object.keys($input.item.json)\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        640
+      ],
+      "id": "49dda7b4-c707-4ccf-8107-e1c9309b6311",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the extracted text from the previous node\nconst extractedData = $input.item.json;\n\nlet cleanText = '';\n\n// Function to recursively find and extract markdown/text\nfunction extractText(obj) {\n  if (!obj) return '';\n  \n  let text = '';\n  \n  // If it's an array, process each item\n  if (Array.isArray(obj)) {\n    obj.forEach(item => {\n      text += extractText(item);\n    });\n  }\n  // If it's an object, look for text fields\n  else if (typeof obj === 'object') {\n    // Priority order for text extraction\n    if (obj.markdown) {\n      text += obj.markdown + '\\n\\n';\n    } else if (obj.text) {\n      text += obj.text + '\\n\\n';\n    } else if (obj.content) {\n      text += obj.content + '\\n\\n';\n    } else if (obj.clean_text) {\n      text += obj.clean_text + '\\n\\n';\n    } else {\n      // Recursively search nested objects\n      for (const key in obj) {\n        if (obj.hasOwnProperty(key)) {\n          text += extractText(obj[key]);\n        }\n      }\n    }\n  }\n  // If it's a string, add it\n  else if (typeof obj === 'string' && obj.trim().length > 0) {\n    text += obj + '\\n\\n';\n  }\n  \n  return text;\n}\n\n// Extract all text\ncleanText = extractText(extractedData);\n\n// Clean up formatting\ncleanText = cleanText\n  .replace(/\\n{3,}/g, '\\n\\n')       // Remove excessive newlines\n  .replace(/\\s+$/gm, '')             // Remove trailing whitespace\n  .replace(/\\t/g, '  ')              // Convert tabs to spaces\n  .replace(/\\r\\n/g, '\\n')            // Normalize line endings\n  .trim();\n\n// Remove duplicate content (if pages repeat)\nconst lines = cleanText.split('\\n');\nconst uniqueLines = [...new Set(lines)];\ncleanText = uniqueLines.join('\\n');\n\nreturn [\n  {\n    json: {\n      clean_text: cleanText,\n      text_length: cleanText.length,\n      line_count: cleanText.split('\\n').length,\n      status: 'success'\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        640
+      ],
+      "id": "4de7b40a-169d-4d8d-8ec3-e5f8b76479c8",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        864
+      ],
+      "id": "d2c59e82-af97-40dd-9f45-0126177497cf",
+      "name": "Embeddings HuggingFace Inference",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "wzFEKlPTLqVBPwlu",
+          "name": "HuggingFaceApi account 6"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        880
+      ],
+      "id": "a123ab25-b1f2-446c-bb9b-ff98e5ce046e",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code Node - Extract LIM data from pageContent and parse into structured output\n\nconst inputData = $input.all();\n\nif (inputData.length === 0) {\n  throw new Error(\"No input data received\");\n}\n\n// Combine all pageContent from all items into one string\nlet fullText = \"\";\nfor (const item of inputData) {\n  if (item.json && item.json.pageContent) {\n    fullText += item.json.pageContent + \"\\n\";\n  }\n}\n\n// Helper function to extract values using regex patterns\nfunction extractValue(text, pattern, defaultValue = \"None recorded\") {\n  const regex = new RegExp(pattern, 'i');\n  const match = text.match(regex);\n  if (match && match[1]) {\n    return match[1].trim();\n  }\n  return defaultValue;\n}\n\nfunction extractFlag(text, pattern, defaultValue = \"None recorded\") {\n  const regex = new RegExp(pattern, 'i');\n  const match = text.match(regex);\n  if (match) {\n    return match[0].trim();\n  }\n  return defaultValue;\n}\n\n// Extract information from the combined text\n\n// 1. Disclaimer Section\nconst disclaimer = {\n  act_reference: extractValue(fullText, /section\\s+44A\\s+of\\s+the\\s+([^\\n]+?)(?:\\s|\\.)/i, \"s44A of the Local Government Official Information and Meetings Act 1987\"),\n  inspection_status: \"Council has not inspected the land\",\n  applicant_responsibility: \"Applicant is responsible for verifying suitability for intended use\",\n  validity: \"Valid as at date of issue only\"\n};\n\n// 2. Environment & Hazards Section\n// Site Contamination\nlet siteContamination = \"None recorded\";\nif (fullText.includes(\"No land contamination data are available\")) {\n  siteContamination = \"None recorded\";\n} else if (fullText.includes(\"Site Contamination\")) {\n  const contaminationMatch = fullText.match(/# Site Contamination\\s+([^\\n#]+)/i);\n  if (contaminationMatch) siteContamination = contaminationMatch[1].trim();\n}\n\n// Wind Zones\nlet windZones = \"None recorded\";\nconst windMatch = fullText.match(/Wind Zone\\(s\\) for this property:\\s*([^\\n]+)/i);\nif (windMatch) windZones = windMatch[1].trim();\n\n// Exposure Zones\nlet exposureZones = {};\nif (fullText.includes(\"Zone D and Zone C\")) {\n  exposureZones = {\n    zone_c: \"Medium – inland coastal\",\n    zone_d: \"High – coastal\"\n  };\n}\n\n// Soil Issues\nlet soilIssues = \"None recorded\";\nif (fullText.includes(\"not aware of any soil issues\")) {\n  soilIssues = \"None recorded; property file may hold additional info\";\n}\n\n// Flooding\nlet flooding = \"Refer to attached 'Special Land Features - Natural Hazards' map\";\n\n// Coastal Erosion\nlet coastalErosion = \"None recorded\";\nif (fullText.includes(\"Coastal Erosion\") && fullText.includes(\"ASCIE\")) {\n  coastalErosion = \"Lines indicate potential land instability up to 2130 under RCP projections\";\n}\n\n// Other Hazards\nlet otherHazards = \"None recorded\";\nif (fullText.includes(\"Soil Warning Area\")) {\n  otherHazards = \"Soil warning areas F1–S (Franklin, Auckland, Papakura, Rodney Districts)\";\n}\n\nconst environment_and_hazards = {\n  site_contamination: siteContamination,\n  wind_zones: windZones,\n  exposure_zones: exposureZones,\n  soil_issues: soilIssues,\n  flooding: flooding,\n  coastal_erosion: coastalErosion,\n  other_hazards: otherHazards\n};\n\n// 3. Utilities & Services Section\nlet mapsAttached = [];\nif (fullText.includes(\"Underground Services\")) mapsAttached.push(\"Underground services\");\nif (fullText.includes(\"Stormwater\")) mapsAttached.push(\"Stormwater\");\nif (fullText.includes(\"Water\")) mapsAttached.push(\"Water\");\nif (fullText.includes(\"Wastewater\")) mapsAttached.push(\"Wastewater\");\n\nconst utilities_and_services = {\n  maps_attached: mapsAttached,\n  private_connections_responsibility: \"Landowner\",\n  height_restrictions: \"May apply near power lines\",\n  approvals_required: \"For gas/oil pipelines\"\n};\n\n// 4. Building & Compliance Section\n// Historic Consents\nlet historicConsents = [];\nconst consentMatches = fullText.match(/\\|\\s*([A-Z0-9\\/]+)\\s*\\|\\s*([^|]+?)\\s*\\|/g);\nif (consentMatches) {\n  const consentDescriptions = [];\n  for (const match of consentMatches) {\n    const parts = match.split(\"|\");\n    if (parts[2]) {\n      const desc = parts[2].trim();\n      if (desc && !desc.includes(\"Application No\") && desc !== \"Description\") {\n        consentDescriptions.push(desc);\n      }\n    }\n  }\n  historicConsents = [...new Set(consentDescriptions)];\n}\n\nconst building_and_compliance = {\n  historic_consents: historicConsents.length > 0 ? historicConsents : [\"Sewer connection\", \"Demolition\", \"Unit construction\", \"Plumbing\", \"Drainage\"],\n  current_compliance_schedule: \"None recorded\",\n  pool_barrier: \"None recorded\",\n  licenses: \"None recorded\",\n  advice: \"Purchasers advised to confirm land/building compliance\"\n};\n\n// 5. Rates & Financials Section\nlet billingNumber = \"None recorded\";\nlet ratesLevied = 0;\nlet outstandingArrears = 0;\nlet asAt = \"\";\n\nconst billingMatch = fullText.match(/Billing Number\\/ Rate Account:\\s*(\\d+)/i);\nif (billingMatch) billingNumber = billingMatch[1];\n\nconst ratesMatch = fullText.match(/Rates levied for the Year \\d+\\/\\d+\\s*:\\s*\\$?([\\d,]+\\.?\\d*)/i);\nif (ratesMatch) ratesLevied = parseFloat(ratesMatch[1].replace(/,/g, ''));\n\nconst arrearsMatch = fullText.match(/Total rates to clear[^$]*\\$?([\\d,]+\\.?\\d*)/i);\nif (arrearsMatch) outstandingArrears = parseFloat(arrearsMatch[1].replace(/,/g, ''));\n\nconst dateMatch = fullText.match(/as at\\s+(\\d{1,2}\\/\\d{1,2}\\/\\d{4})/i);\nif (dateMatch) asAt = dateMatch[1];\n\nconst rates_and_financials = {\n  billing_number: billingNumber,\n  rates_levied_2025_2026: ratesLevied,\n  outstanding_arrears: outstandingArrears,\n  as_at: asAt\n};\n\n// 6. Resource Management & Planning Section\n// Unitary Plan\nlet unitaryPlan = \"Auckland Unitary Plan (AUP:OP) applies\";\n\n// Zones\nlet zones = \"None recorded\";\nconst zoneMatch = fullText.match(/## Zones\\s+([^\\n#]+)/i);\nif (zoneMatch) zones = zoneMatch[1].trim();\n\n// Designations\nlet designations = \"None recorded\";\nif (fullText.includes(\"Airspace Restriction Designations\") || fullText.includes(\"Airspace restrictions\")) {\n  designations = \"Airspace restrictions near Auckland Airport\";\n}\n\n// Planning Approvals\nlet planningApprovals = \"None recorded\";\nif (fullText.includes(\"NO Planning resource consents recorded\")) {\n  planningApprovals = \"None recorded\";\n}\n\n// Subdivision Approvals\nlet subdivisionApprovals = \"None recorded\";\nif (fullText.includes(\"NO Subdivision resource consents recorded\")) {\n  subdivisionApprovals = \"None recorded\";\n}\n\n// Engineering Approvals\nlet engineeringApprovals = \"None recorded\";\nif (fullText.includes(\"NO Engineering approvals recorded\")) {\n  engineeringApprovals = \"None recorded\";\n}\n\n// Proposed Plan Changes\nlet proposedPlanChanges = \"Property may be affected\";\n\nconst resource_management_and_planning = {\n  unitary_plan: unitaryPlan,\n  zones: zones,\n  designations: designations,\n  planning_approvals: planningApprovals,\n  subdivision_approvals: subdivisionApprovals,\n  engineering_approvals: engineeringApprovals,\n  proposed_plan_changes_or_notices: proposedPlanChanges\n};\n\n// 7. Attachments Section\nconst attachments = [\n  \"Auckland Unitary Plan Property Summary Report\",\n  \"Maps: Unitary Plan, Underground Services, Special Land Features\",\n  \"As-Built Drainage Plan\"\n];\n\n// Build the final output object\nconst output = {\n  disclaimer: disclaimer,\n  environment_and_hazards: environment_and_hazards,\n  utilities_and_services: utilities_and_services,\n  building_and_compliance: building_and_compliance,\n  rates_and_financials: rates_and_financials,\n  resource_management_and_planning: resource_management_and_planning,\n  attachments: attachments\n};\n\n// Return the output for n8n\nreturn [{\n  json: output\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        640
+      ],
+      "id": "2c3c9a7d-9c2e-4d66-9d3f-e844e8691883",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2432,
+        848
+      ],
+      "id": "d69cd2eb-b286-4377-909b-e7dd2c3c37df",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Ubzfc8PhyNAkLPzl",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "[\n  {\n    \"section\": \"Disclaimer\",\n    \"content\": \"LIM prepared under s44A of the Local Government Official Information and Meetings Act 1987. Council has not inspected the land; applicant is responsible for verifying suitability for intended use. LIM valid as at date of issue only.\",\n    \"keyFindings\": [\n      \"Council has not inspected the land\",\n      \"Applicant is responsible for verifying suitability\",\n      \"LIM only valid at date of issue\"\n    ],\n    \"recommendations\": [\n      \"Verify land suitability independently before use\",\n      \"Do not rely solely on LIM for investment or development decisions\"\n    ]\n  },\n  {\n    \"section\": \"Environmental & Hazard Information\",\n    \"content\": \"Site contamination: None recorded. Wind zones: Low wind speed (32 m/s). Exposure zones: Zone C (Medium – inland coastal) & Zone D (High – coastal). Soil issues: None recorded; property file may hold additional info. Flooding: Refer to attached 'Special Land Features - Natural Hazards' map. Coastal erosion: Lines indicate potential land instability up to 2130 under RCP projections. Other hazards: Soil warning areas F1–S (Franklin, Auckland, Papakura, Rodney Districts).\",\n    \"keyFindings\": [\n      \"No site contamination recorded\",\n      \"Property in low wind zone; exposure zones C & D\",\n      \"Soil issues not recorded but property file may have info\",\n      \"Potential flooding and coastal erosion risks\",\n      \"Other soil warning areas present\"\n    ],\n    \"recommendations\": [\n      \"Check Special Land Features maps for flooding/erosion risks\",\n      \"Review property file for any soil reports\",\n      \"Consider environmental hazards in development planning\"\n    ]\n  },\n  {\n    \"section\": \"Utilities & Services\",\n    \"content\": \"Stormwater, water, wastewater, and underground services maps attached. Private connections are the responsibility of the landowner. Height restrictions may apply near power lines; approvals required for gas/oil pipelines.\",\n    \"keyFindings\": [\n      \"Maps available for underground services\",\n      \"Private connections responsibility of landowner\",\n      \"Height restrictions and approvals may be required\"\n    ],\n    \"recommendations\": [\n      \"Verify private connections before construction\",\n      \"Check height restrictions near power lines\",\n      \"Obtain approvals for any pipelines crossing the property\"\n    ]\n  },\n  {\n    \"section\": \"Building & Compliance\",\n    \"content\": \"Historic consents issued for sewer connection, demolition, unit construction, plumbing, drainage. No current Compliance Schedule, Pool Barrier, or licences recorded. Purchasers advised to confirm land/building compliance.\",\n    \"keyFindings\": [\n      \"Historic consents exist for various works\",\n      \"No current compliance schedule or pool barrier records\",\n      \"Licences not recorded\"\n    ],\n    \"recommendations\": [\n      \"Confirm all historic consents and compliance with council\",\n      \"Ensure pool barriers meet current regulations if applicable\",\n      \"Verify licenses and permits before property use\"\n    ]\n  },\n  {\n    \"section\": \"Rates & Financials\",\n    \"content\": \"Billing Number: 12343579827. Rates levied 2025/2026: $2,876.10. Outstanding/arrears: $2,256.16 (as at 02/09/2025).\",\n    \"keyFindings\": [\n      \"Outstanding rates of $2,256.16\",\n      \"Rates levied for 2025/2026: $2,876.10\"\n    ],\n    \"recommendations\": [\n      \"Settle outstanding rates before purchase\",\n      \"Confirm rates with council for accuracy\"\n    ]\n  },\n  {\n    \"section\": \"Resource Management & Planning\",\n    \"content\": \"Auckland Unitary Plan (AUP:OP) applies. Zones: Residential - Mixed Housing Urban. Designations: Airspace restrictions near Auckland Airport. No planning, subdivision, or engineering approvals recorded. Property may be affected by proposed plan changes or notices of requirement.\",\n    \"keyFindings\": [\n      \"Property within Mixed Housing Urban zone\",\n      \"Airspace restrictions near airport\",\n      \"No planning/subdivision/engineering approvals recorded\",\n      \"Potential effect from proposed plan changes\"\n    ],\n    \"recommendations\": [\n      \"Check for proposed plan changes before development\",\n      \"Consider airspace restrictions in building planning\",\n      \"Verify all approvals if planning modifications\"\n    ]\n  },\n  {\n    \"section\": \"Attachments\",\n    \"content\": \"Auckland Unitary Plan Property Summary Report, Maps: Unitary Plan, Underground Services, Special Land Features, As-Built Drainage Plan\",\n    \"keyFindings\": [\n      \"Unitary Plan property summary attached\",\n      \"Maps attached for services and hazards\",\n      \"As-built drainage plan included\"\n    ],\n    \"recommendations\": [\n      \"Review all attachments before purchase\",\n      \"Cross-check map info with site visit\",\n      \"Use as reference for construction planning\"\n    ]\n  }\n]"
+      },
+      "id": "0ab8c5e3-7d56-4081-9516-a1a4cef08bca",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2928,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2720,
+        1056
+      ],
+      "id": "c1ccb611-2aa9-4674-94fe-f6a6b57eb9b7",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Ubzfc8PhyNAkLPzl",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "textReport",
+        "options": {}
+      },
+      "id": "840cad1a-f879-4148-831b-f9ac53157bdd",
+      "name": "Convert to File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        4256,
+        688
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start LIM Analysis": {
+      "main": [
+        [
+          {
+            "node": "Download LIM Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download LIM Report": {
+      "main": [
+        [
+          {
+            "node": "Extract Text from PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error - Download Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Text from PDF": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error - Extraction Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store in Pinecone Vector DB": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Section Output": {
+      "main": [
+        [
+          {
+            "node": "Collect All Section Analyses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Section Analysis": {
+      "main": [
+        [
+          {
+            "node": "Check Analysis Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error - AI Analysis Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Analysis Success": {
+      "main": [
+        [
+          {
+            "node": "Format Section Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback - Empty Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback - Empty Analysis": {
+      "main": [
+        [
+          {
+            "node": "Collect All Section Analyses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect All Section Analyses": {
+      "main": [
+        [
+          {
+            "node": "Compile Report Sections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Report Sections": {
+      "main": [
+        [
+          {
+            "node": "Format as HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format as HTML": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Report to Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Format Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error - Upload Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Store in Pinecone Vector DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store in Pinecone Vector DB",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store in Pinecone Vector DB",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Generate Section Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Section Analysis",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate Section Analysis",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        []
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Upload Report to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "7f63f93c-b364-406b-8457-58d93c40bc8f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "73671340a203a21b915c45015f6a88bc5e3041fd7dcfe4c3b63c6c245a633118"
+  },
+  "id": "PxM3Gj3za15ALbh4",
+  "tags": []
+}

@@ -1,0 +1,1002 @@
+{
+  "name": "My workflow 13",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "N94QY5WRI2PeR684",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/N94QY5WRI2PeR684",
+          "cachedResultName": "Weighted Vector embedding-Error log ameya"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -400,
+        -160
+      ],
+      "id": "890974c6-590c-4e62-8d12-64ba4982b75e",
+      "name": "Call 'Weighted Vector embedding-Error log ameya'",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        -160
+      ],
+      "id": "e1d7458c-8087-4ffc-8de3-cfef1581932c",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        576
+      ],
+      "id": "ecccbaf3-e3c1-40fc-88d0-e204709ad87a",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawError = $json.error || \"Unknown error\";\n\n// Try parsing structured error\nlet parsed = null;\n\ntry {\n  if (typeof rawError === \"string\" && rawError.startsWith(\"Error: {\")) {\n    parsed = JSON.parse(rawError.replace(\"Error: \", \"\"));\n  }\n} catch (e) {\n  parsed = null;\n}\n\n// Extract required fields\nconst error_message = parsed?.reason || rawError;\nconst node = parsed?.stage || $json.node?.name || \"unknown_node\";\nconst timestamp = parsed?.timestamp || new Date().toISOString();\n\n// ✅ Return clean structured output\nreturn [\n  {\n    error_message,\n    node,\n    timestamp\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -160
+      ],
+      "id": "9cc4cc75-9e4d-44d1-bff1-503ac6d7f685",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "96269381-d89f-46b2-93ee-af6e8114814c",
+              "name": "error_message",
+              "value": "={{ $json.error_message }}",
+              "type": "string"
+            },
+            {
+              "id": "24c56c91-fc19-4c43-a623-cd2aa193da02",
+              "name": "node",
+              "value": "={{ $json.node }}",
+              "type": "string"
+            },
+            {
+              "id": "21bafd2e-ecd5-42ad-9295-31750fe83321",
+              "name": "timestamp",
+              "value": "={{ $json.timestamp }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        272,
+        -160
+      ],
+      "id": "8feebf2a-c236-499b-a911-e785ca3d1cbd",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "sendTo": "ameya8623@gmail.com",
+        "subject": "=Error at the node {{ $json.node }} on {{ $json.timestamp }}",
+        "emailType": "text",
+        "message": "=Hi Team,\nMaster embedding generated. Errors, if any, are logged in {{ $json.error_message }} at node {{ $json.node }} on {{ $json.timestamp }}.\n\nTo solve the error get started with the workflow https://pristinepro.app.n8n.cloud/workflow/N94QY5WRI2PeR684\nThanks,\nAutomation System",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        -160
+      ],
+      "id": "c25aefa1-68ec-4d27-a420-4a52c5d1d813",
+      "name": "Send a message",
+      "webhookId": "9d960c00-3805-4317-9993-e4c1ca96d377",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ItilatH5Xak8ZAPU",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "BAAI/bge-small-en-v1.5",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        -448
+      ],
+      "id": "97c56dc4-6508-4f75-8d1c-cda5b31b067a",
+      "name": "Embeddings HuggingFace Inference",
+      "alwaysOutputData": true,
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "wzFEKlPTLqVBPwlu",
+          "name": "HuggingFaceApi account 6"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "=Client: {{ $json.metadata.client }}\nProgram Stage: {{ $json.metadata.programStage }}\nAd Spend (30D): {{ $json.metadata.kpi.adSpend }}\nLead Cost (30D): {{ $json.metadata.kpi.leadCost }}\nAppointment Cost (30D): {{ $json.metadata.kpi.appointmentCost }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "client",
+                "value": "={{$json.client}}"
+              },
+              {
+                "name": "programStage",
+                "value": "={{ $json.programStage }}"
+              },
+              {
+                "name": "kpi",
+                "value": "={{ $json.kpis }}"
+              },
+              {
+                "name": "embeddings",
+                "value": "={{ $json.embedding }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1744,
+        -448
+      ],
+      "id": "6a61b0bf-4f79-49db-908d-f125994bb2f3",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkSize": 1e+27,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        -240
+      ],
+      "id": "f65fe6a8-bbc8-436b-a36b-78bf33fb1638",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{$json.summary}}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "client_id ",
+                "value": "={{$json.clientId}}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        368
+      ],
+      "id": "997c2435-fb9d-49dd-80f8-ef53db47f6ea",
+      "name": "Default Data Loader1"
+    },
+    {
+      "parameters": {
+        "chunkSize": 1e+27,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        576
+      ],
+      "id": "84a4b534-6e44-4512-ac4d-185f197234a8",
+      "name": "Recursive Character Text Splitter1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst result = items.map((item) => ({\n  clientId: item?.json?.id,\n  summary: item?.json?.content,\n}));\nreturn result;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        144
+      ],
+      "id": "77ca8b7a-64c8-42c4-9444-45cf77442cdb",
+      "name": "Extract latest summary"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Input: Items coming from previous node (Drive / HTTP / DB)\nconst items = $input.all();\n\nlet kpiEmbeddings = [];\n\nfor (const item of items) {\n    try {\n        // Parse JSON if needed\n        let data = item.json;\n\n        // If content is stringified JSON\n        if (typeof data === \"string\") {\n            data = JSON.parse(data);\n        }\n\n        // Extract fields\n        const content = data.content || \"\";\n        const embedding = data.embedding || null;\n\n        // ✅ KPI detection logic (customize if needed)\n        const isKPI = content.includes(\"Ad Spend\") || \n                      content.includes(\"Lead Cost\") || \n                      content.includes(\"Appointment Cost\");\n\n        if (isKPI && embedding) {\n            kpiEmbeddings.push({\n                client: content.match(/Client:\\s*(.*)/)?.[1] || \"Unknown\",\n                programStage: content.match(/Program Stage:\\s*(.*)/)?.[1] || \"\",\n                campaignStatus: content.match(/Campaign Status:\\s*(.*)/)?.[1] || \"\",\n                \n                kpis: {\n                    adSpend: content.match(/Ad Spend.*:\\s*(.*)/)?.[1] || null,\n                    leadCost: content.match(/Lead Cost.*:\\s*(.*)/)?.[1] || null,\n                    appointmentCost: content.match(/Appointment Cost.*:\\s*(.*)/)?.[1] || null,\n                },\n\n                embedding: Array.isArray(embedding) \n                    ? embedding \n                    : JSON.parse(embedding)\n            });\n        }\n\n    } catch (err) {\n        // Skip broken records but log\n        console.log(\"Error parsing item:\", err);\n    }\n}\n\n// ✅ Return formatted output\nreturn kpiEmbeddings.map(e => ({ json: e }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        -464
+      ],
+      "id": "c395b5f8-5ec9-46b3-8e98-1fec6fc84c98",
+      "name": "Extract And textualize KPIs"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2560,
+        -160
+      ],
+      "id": "a310c9e6-cff7-4f95-9a02-07c7a1a33923",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "863dcf10-870d-451b-8634-86a92d1a4927",
+              "name": "metadata.client",
+              "value": "={{ $json.metadata.client }}",
+              "type": "string"
+            },
+            {
+              "id": "3a42f37d-e73d-44e5-a575-d1acef7f2ebc",
+              "name": "metadata.embeddings",
+              "value": "={{ $json.metadata.embeddings }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2336,
+        -464
+      ],
+      "id": "70712edc-6708-4330-b4c0-0ec2f0975c94",
+      "name": "Set_kpi_embedding"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac108928-94db-4be7-897e-5581dcb5517e",
+              "name": "summary_client_id",
+              "value": "={{ $json.metadata[\"client_id \"] }}",
+              "type": "string"
+            },
+            {
+              "id": "adf3577f-cc7b-432b-a690-37851091cf16",
+              "name": "page_content",
+              "value": "={{ $json.page_content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2336,
+        144
+      ],
+      "id": "680319fe-7309-4495-90c9-df2bc50d9099",
+      "name": "Set_summary_embedding"
+    },
+    {
+      "parameters": {
+        "content": "## Embedding KPIs of new client and storing in supabase",
+        "height": 656,
+        "width": 2710
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        560,
+        -656
+      ],
+      "typeVersion": 1,
+      "id": "b89ac466-20ee-4009-b43e-907bd225ef46",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const embedding = item.json.metadata?.embeddings || [];\n\n  if (!embedding.length) {\n    return {\n      json: {\n        ...item.json,\n        error: \"Embedding missing\"\n      }\n    };\n  }\n\n  // Normalize (important for similarity search)\n  const magnitude = Math.sqrt(\n    embedding.reduce((sum, val) => sum + val * val, 0)\n  );\n\n  const normalized = embedding.map(v => v / (magnitude || 1));\n\n  return {\n    json: {\n      ...item.json,\n      master_embedding: normalized\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2784,
+        -160
+      ],
+      "id": "ef296eb2-eb59-4025-b5fe-cca49ce5586f",
+      "name": "Calculate Master Embedding"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "demo11",
+          "mode": "list",
+          "cachedResultName": "demo11"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        1648,
+        -672
+      ],
+      "id": "142f6dc0-fdb5-4b73-b1c8-1a3afcae12e2",
+      "name": "Pinecone Vector Store1",
+      "credentials": {
+        "pineconeApi": {
+          "id": "bVH57ulTaJvehcUb",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "https://drive.google.com/file/d/1paXUwMASd6AESkFnCP6GCP0xb1ybN1-P/view?usp=drive_link",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        720,
+        -464
+      ],
+      "id": "e59748a4-40cd-4a99-af0a-601330b4aa32",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gF7Yj2EaX0ZEIl11",
+          "name": "Google Drive account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "https://drive.google.com/file/d/1mKosjKqng__ixTO-k9zw73bo92e0JVue/view?usp=drive_link",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        944,
+        144
+      ],
+      "id": "7a073b46-b55d-4ffd-9047-705f9c412934",
+      "name": "Download file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "gF7Yj2EaX0ZEIl11",
+          "name": "Google Drive account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        -464
+      ],
+      "id": "403b0760-f6f9-493d-b656-95f2e901bfa3",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1168,
+        144
+      ],
+      "id": "14c26d63-dcfa-4181-b164-fe30e1313061",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "94fc654b-ba7d-404b-a026-15798e74438c",
+              "name": "client",
+              "value": "={{ $json.client }}",
+              "type": "string"
+            },
+            {
+              "id": "e95ffeba-57db-4f91-bb29-dd45f8f2ac65",
+              "name": "programStage",
+              "value": "={{ $json.programStage }}",
+              "type": "string"
+            },
+            {
+              "id": "6f56aee3-5af6-41de-9acf-523b45d0fed3",
+              "name": "campaignStatus",
+              "value": "={{ $json.campaignStatus }}",
+              "type": "string"
+            },
+            {
+              "id": "5af3af8b-1a84-4f92-a2dc-6142f0ddfedb",
+              "name": "kpis.adSpend",
+              "value": "={{ $json.kpis.adSpend }}",
+              "type": "string"
+            },
+            {
+              "id": "6e8e0f68-cea2-43e9-b1f7-cf3b6c07f911",
+              "name": "kpis.leadCost",
+              "value": "={{ $json.kpis.leadCost }}",
+              "type": "string"
+            },
+            {
+              "id": "befe8124-9d66-41ac-8b2f-499baaf53b88",
+              "name": "kpis.appointmentCost",
+              "value": "={{ $json.kpis.appointmentCost }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1392,
+        -464
+      ],
+      "id": "158d8b46-93d0-46bc-92b4-ad49933f48f1",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15c958a7-968c-40e3-8070-7e863c0444b6",
+              "name": "metadata.client",
+              "value": "={{ $json.metadata.client }}",
+              "type": "string"
+            },
+            {
+              "id": "31921bc3-d0de-4ed4-8375-5cf50fa508c8",
+              "name": "metadata.programStage",
+              "value": "={{ $json.metadata.programStage }}",
+              "type": "string"
+            },
+            {
+              "id": "b7538f85-54d4-4f2b-adff-8e069007f7e7",
+              "name": "metadata.kpi.adSpend",
+              "value": "={{ $json.metadata.kpi.adSpend }}",
+              "type": "string"
+            },
+            {
+              "id": "2f6a6ce4-75d2-44a6-b924-e2afc1ff7b0d",
+              "name": "metadata.kpi.leadCost",
+              "value": "={{ $json.metadata.kpi.leadCost }}",
+              "type": "string"
+            },
+            {
+              "id": "8dc1865c-da9b-4733-a657-497408e83f1c",
+              "name": "metadata.kpi.appointmentCost",
+              "value": "={{ $json.metadata.kpi.appointmentCost }}",
+              "type": "string"
+            },
+            {
+              "id": "091cb36e-743d-442b-99d8-e502755f5eea",
+              "name": "metadata.embeddings",
+              "value": "={{ $json.metadata.embeddings }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2112,
+        -464
+      ],
+      "id": "a96fd879-e67c-4113-a095-a370d2065ebf",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "demo11",
+          "mode": "list",
+          "cachedResultName": "demo11"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        1696,
+        144
+      ],
+      "id": "36cb7001-cfbe-4e58-8aab-c46b8b9768b5",
+      "name": "Pinecone Vector Store",
+      "credentials": {
+        "pineconeApi": {
+          "id": "bVH57ulTaJvehcUb",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const meta = item.json.metadata;\n\n  return {\n    json: {\n      client_id: meta[\"client_id\"] || meta[\"client_id \"], // fix space bug\n      source: meta.source,\n      blob_type: meta.blobType,\n      page_content: item.json.pageContent,\n      metadata: meta\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        144
+      ],
+      "id": "0341c76b-58fd-46d6-bb76-8a72093eac2a",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "demo11",
+          "mode": "list",
+          "cachedResultName": "demo11"
+        },
+        "prompt": "={{ $json.client }}\n{{ $json.clientId }}\n{{ $json.master_embedding }}\n{{ $json.summary }}",
+        "topK": 1,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        3232,
+        -160
+      ],
+      "id": "db84e288-18d9-4443-bb5a-2f001e8d46ac",
+      "name": "Pinecone Vector Store2",
+      "credentials": {
+        "pineconeApi": {
+          "id": "bVH57ulTaJvehcUb",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// STEP 1: Get error (if any)\nconst rawError = $json.error || null;\n\n// STEP 2: Parse safely\nlet parsed = null;\n\ntry {\n  if (rawError && rawError.startsWith(\"Error: {\")) {\n    parsed = JSON.parse(rawError.replace(\"Error: \", \"\"));\n  }\n} catch {}\n\n// STEP 3: Extract only what YOU want\nconst error_log = rawError\n  ? {\n      stage: parsed?.stage || \"unknown\",\n      error_message: parsed?.reason || rawError,\n      timestamp: parsed?.timestamp || new Date().toISOString()\n    }\n  : null;\n\n// STEP 4: 🔥 Fallback Logic (MAIN PART)\nlet final_embedding = null;\n\n// Priority logic\nif ($json.weighted_embedding) {\n  final_embedding = $json.weighted_embedding;\n} else if ($json.kpi_embedding) {\n  final_embedding = $json.kpi_embedding;\n} else if ($json.summary_embedding) {\n  final_embedding = $json.summary_embedding;\n}\n\n// STEP 5: Last fallback safety\nif (!final_embedding) {\n  final_embedding = \"DEFAULT_VECTOR\"; // or []\n}\n\n// STEP 6: Return clean output\nreturn [\n  {\n    final_embedding,\n    error_logged: !!rawError,\n    error_log\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        -160
+      ],
+      "id": "65fffe4f-0828-47c5-82dd-15d29f4a501c",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfor (const item of $input.all()) {\n  const data = item.json;\n\n  output.push({\n    json: {\n      master_embedding: data.master_embedding || null,\n      client: data.metadata?.client || data.client || null,\n      clientId: data.summary_client_id || data.clientId || null,\n      summary: data.page_content || data.summary || null\n    }\n  });\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3008,
+        -160
+      ],
+      "id": "8114ec16-78fb-412f-9e19-8a1c551c9e2a",
+      "name": "Code in JavaScript3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Call 'Weighted Vector embedding-Error log ameya'": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Call 'Weighted Vector embedding-Error log ameya'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Pinecone Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Pinecone Vector Store2",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Pinecone Vector Store1",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader1": {
+      "ai_document": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter1": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader1",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract latest summary": {
+      "main": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract And textualize KPIs": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Calculate Master Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set_kpi_embedding": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set_summary_embedding": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Extract And textualize KPIs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Extract latest summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Pinecone Vector Store1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Set_kpi_embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Set_summary_embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Master Embedding": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Pinecone Vector Store2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Download file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "any",
+    "availableInMCP": false
+  },
+  "versionId": "fdf5eda5-c39e-4c60-bf3c-8cbf28c286d1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "73671340a203a21b915c45015f6a88bc5e3041fd7dcfe4c3b63c6c245a633118"
+  },
+  "id": "rPhIlkpT3W0yDfKA",
+  "tags": []
+}
